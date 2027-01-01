@@ -1228,3 +1228,21 @@ test('CLI --file and --tail-lines reject invalid input with a non-zero exit', ()
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('playground format selector lists auto plus every format the compressor accepts', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
+  const select = html.match(/<select id="fmtSelect"[^>]*>([\s\S]*?)<\/select>/);
+  assert.ok(select, 'fmtSelect missing');
+  const values = [...select[1].matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
+  const mcp = readFileSync(resolve(ROOT, 'src/mcp.js'), 'utf8');
+  const formats = [...mcp.match(/const FORMATS = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(values, formats);
+  assert.equal(values[0], 'auto');
+  assert.ok(html.includes('id="maxTokensInput"'));
+  for (const value of values.filter((v) => v !== 'auto')) {
+    assert.equal(compressOutput('sample line', { format: value }).format, value);
+  }
+  const { format } = compressOutput('sample line', { format: 'auto' });
+  assert.equal(format, 'generic');
+});

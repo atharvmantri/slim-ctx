@@ -168,6 +168,30 @@
     color: var(--fg);
     border-bottom-color: var(--accent);
   }
+  .wb-opts {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+  .wb-opts label { display: flex; align-items: center; gap: 6px; }
+  .wb-opts select,
+  .wb-opts input {
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 6px;
+    outline: none;
+  }
+  .wb-opts input { width: 72px; }
+  .wb-opts select:focus-visible,
+  .wb-opts input:focus-visible { border-color: var(--accent); }
   .wb-delta {
     font-family: var(--mono);
     font-size: 12.5px;
@@ -426,6 +450,10 @@
         <button type="button" class="tab" data-sample="snapshot">playwright</button>
         <button type="button" class="tab" data-sample="ndjson">ndjson</button>
       </div>
+      <div class="wb-opts">
+        <label>format <select id="fmtSelect" aria-label="Output format override"><option value="auto">auto</option><option value="pytest">pytest</option><option value="cargo-test">cargo-test</option><option value="js-test">js-test</option><option value="playwright-test">playwright-test</option><option value="cypress">cypress</option><option value="zig">zig</option><option value="elixir">elixir</option><option value="curl-verbose">curl-verbose</option><option value="go-test">go-test</option><option value="lint">lint</option><option value="unity-dotnet">unity-dotnet</option><option value="roblox">roblox</option><option value="git-diff">git-diff</option><option value="git-log">git-log</option><option value="git-status">git-status</option><option value="search">search</option><option value="snapshot">snapshot</option><option value="build">build</option><option value="docker-build">docker-build</option><option value="gh-actions">gh-actions</option><option value="bazel">bazel</option><option value="json-lines">json-lines</option><option value="generic">generic</option></select></label>
+        <label>maxTokens <input id="maxTokensInput" type="number" min="1" step="1" inputmode="numeric" placeholder="off" aria-label="Optional token budget"></label>
+      </div>
       <div class="wb-delta" id="deltaText">−91.1%<span class="dim">135 → 14 lines</span></div>
     </div>
     <div class="split">
@@ -641,6 +669,8 @@ const rawBadge = document.getElementById('rawBadge');
 const slimBadge = document.getElementById('slimBadge');
 const fmtLabel = document.getElementById('fmtLabel');
 const deltaText = document.getElementById('deltaText');
+const fmtSelect = document.getElementById('fmtSelect');
+const maxTokensInput = document.getElementById('maxTokensInput');
 
 function runLive() {
   const raw = rawInput.value;
@@ -652,7 +682,12 @@ function runLive() {
     deltaText.innerHTML = '<span class="dim">paste output to compress</span>';
     return;
   }
-  const res = compressOutput(raw);
+  const maxTokens = Number(maxTokensInput.value);
+  const res = compressOutput(raw, {
+    format: fmtSelect.value,
+    // An empty, zero, fractional or negative budget is ignored.
+    maxTokens: Number.isSafeInteger(maxTokens) && maxTokens > 0 ? maxTokens : undefined,
+  });
   const s = res.stats;
   slimOutput.textContent = res.output;
   rawBadge.textContent = `${s.rawTokens.toLocaleString()} tok`;
@@ -660,6 +695,9 @@ function runLive() {
   fmtLabel.textContent = `slim output · ${res.format}`;
   deltaText.innerHTML = `−${s.savedPct.toFixed(1)}%<span class="dim">${s.rawLines} → ${s.slimLines} lines</span>`;
 }
+
+fmtSelect.addEventListener('change', runLive);
+maxTokensInput.addEventListener('input', runLive);
 
 let timer;
 rawInput.addEventListener('input', () => {
@@ -673,6 +711,7 @@ document.getElementById('sampleBtns').addEventListener('click', (e) => {
   for (const b of document.querySelectorAll('#sampleBtns button')) b.classList.remove('active');
   btn.classList.add('active');
   rawInput.value = SAMPLES[btn.dataset.sample] || '';
+  fmtSelect.value = 'auto';
   runLive();
 });
 
